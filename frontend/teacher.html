@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" />
-  <link rel="stylesheet" href="./css/style.css?v=20261129-2" />
+  <link rel="stylesheet" href="./css/style.css?v=20261129-4" />
 </head>
 <body>
   <div class="teacher-page">
@@ -158,6 +158,20 @@
         </div>
       </div>
 
+      <section id="studentWorkCard" class="profile-card hidden" aria-labelledby="studentWorkTitle">
+        <div class="my-mistakes-head">
+          <div>
+            <h2 id="studentWorkTitle" class="card-title" tabindex="-1"></h2>
+            <p class="muted">Up to 30 questions they got wrong since joining this class, newest first, with their latest wrong try at each.</p>
+          </div>
+          <div class="student-work-tools">
+            <select id="studentWorkFilter" aria-label="Show mistakes of one kind"></select>
+            <button id="studentWorkClose" class="ghost-button" type="button">Close</button>
+          </div>
+        </div>
+        <ol id="studentWorkList" class="my-mistakes"></ol>
+      </section>
+
       <div id="studyCard" class="profile-card">
         <div class="card-title">Study mode</div>
         <div id="studyBody"></div>
@@ -212,7 +226,8 @@
   <!-- Filled just before printing; hidden on screen. -->
   <div id="printArea" class="print-area"></div>
 
-  <script src="./js/report.js?v=20261129-2"></script>
-  <script src="./js/teacher.js?v=20261129-2"></script>
+  <script src="./js/report.js?v=20261129-4"></script>
+  <script src="./js/mistakes.js?v=20261129-4"></script>
+  <script src="./js/teacher.js?v=20261129-4"></script>
 </body>
 </html>

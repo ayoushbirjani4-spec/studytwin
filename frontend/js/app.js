@@ -1962,28 +1962,10 @@ let myMistakes = [];
 function renderMyMistakes() {
   const filter = $("myMistakesFilter").value;
   const shown = filter ? myMistakes.filter((m) => m.mistake?.type === filter) : myMistakes;
-  $("myMistakesList").innerHTML = shown.map((m) => {
-    const when = new Date(m.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short" });
-    const steps = m.steps.length
-      ? `<ol class="live-steps">${m.steps.map((step, i) => {
-          const kind = i === m.firstErrorIndex ? "live-invalid" : step.status === "valid" ? "live-valid" : "";
-          return `<li class="live-step ${kind}"><span class="live-icon" aria-hidden="true">${i + 1}</span>
-            <div class="live-body"><span class="live-line">${escapeHtml(step.line)}</span>
-            ${i === m.firstErrorIndex ? `<span class="live-note">This is where it went wrong.</span>` : ""}</div></li>`;
-        }).join("")}</ol>`
-      : `<p class="my-mistake-answer">No working was written for this one.</p>`;
-    return `
-      <li class="my-mistake">
-        <div class="my-mistake-top">
-          <p class="my-mistake-question">${escapeHtml(m.question)}</p>
-          <span class="my-mistake-meta">${escapeHtml(conceptName(m.concept))} · ${escapeHtml(when)}</span>
-        </div>
-        ${m.mistake ? `<span class="mistake-tag">${escapeHtml(m.mistake.label)}</span>` : ""}
-        ${steps}
-        <p class="my-mistake-answer">Your answer: <strong>${escapeHtml(m.studentAnswer || "–")}</strong>${m.answerCorrect ? " (right, but the working had a mistake)" : ""}</p>
-        <div class="my-mistake-actions"><button class="ghost-button my-mistake-retry" type="button" data-id="${escapeHtml(m.questionId)}">Try it again</button></div>
-      </li>`;
-  }).join("") || `<li class="my-mistake muted">No mistakes of this kind.</li>`;
+  $("myMistakesList").innerHTML = shown.map((m) => mistakeItemHtml(m, {
+    answerLabel: "Your answer:",
+    actionsHtml: `<div class="my-mistake-actions"><button class="ghost-button my-mistake-retry" type="button" data-id="${escapeHtml(m.questionId)}">Try it again</button></div>`
+  })).join("") || `<li class="my-mistake muted">No mistakes of this kind.</li>`;
 }
 
 async function loadMyMistakes() {
@@ -1996,14 +1978,7 @@ async function loadMyMistakes() {
   $("myMistakesCard").classList.toggle("hidden", myMistakes.length === 0);
   if (!myMistakes.length) return;
 
-  // One filter option per kind of mistake, most frequent first.
-  const counts = {};
-  for (const m of myMistakes) if (m.mistake) counts[m.mistake.type] = { label: m.mistake.label, n: (counts[m.mistake.type]?.n || 0) + 1 };
-  const current = $("myMistakesFilter").value;
-  $("myMistakesFilter").innerHTML = `<option value="">All mistakes (${myMistakes.length})</option>` +
-    Object.entries(counts).sort((a, b) => b[1].n - a[1].n)
-      .map(([type, { label, n }]) => `<option value="${escapeHtml(type)}">${escapeHtml(label)} (${n})</option>`).join("");
-  if (counts[current]) $("myMistakesFilter").value = current;
+  $("myMistakesFilter").innerHTML = mistakeFilterHtml(myMistakes, $("myMistakesFilter").value);
   renderMyMistakes();
 }
 

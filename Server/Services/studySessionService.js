@@ -2119,9 +2119,13 @@ async function joinClass({ studentId, resetToken, classCode, displayName }) {
     if (classCode) {
         const name = String(displayName || "").replace(/\s+/g, " ").trim().slice(0, 30);
         if (!name) throw requestError("Add your first name or a nickname so your teacher knows it's you.");
+        // Changing your name in the same class isn't joining again: the
+        // teacher sees working from this date on.
+        if (student.classCode !== classCode || !student.joinedClassAt) {
+            student.joinedClassAt = new Date().toISOString();
+        }
         student.classCode = classCode;
         student.displayName = name;
-        student.joinedClassAt = new Date().toISOString();
     } else {
         student.classCode = null;
         student.displayName = null;

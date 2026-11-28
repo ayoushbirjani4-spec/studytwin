@@ -9,6 +9,12 @@ const API_BASE = location.protocol === "file:" ? "http://localhost:3000" : "";
 
 const state = { classes: [], current: null, report: null };
 
+// "See work" (below). Up here because openClass() can run as the page loads.
+// Goes up whenever the view opens or closes, so a slow reply can't show
+// one student's work after another student or class has been opened.
+let workRequest = 0;
+let studentWork = [];
+
 function loadClasses() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
@@ -133,7 +139,7 @@ function renderStudents(students) {
       <td>${s.hintsPerAnswer === null ? `<span class="muted">–</span>` : `${s.hintsPerAnswer} per answer`}</td>
       <td>${s.stuckOn ? `<span class="mistake-tag">${escapeHtml(s.stuckOn.label)}</span>` : `<span class="muted">–</span>`}</td>
       <td>${s.cured.length ? s.cured.map((c) => escapeHtml(c.label)).join(", ") : `<span class="muted">–</span>`}</td>
-      <td><button class="text-button print-student" type="button" data-id="${escapeHtml(s.id)}">Print</button> <button class="text-button parent-link" type="button" data-id="${escapeHtml(s.id)}">Parent link</button> <button class="text-button student-remove" type="button" data-id="${escapeHtml(s.id)}" data-name="${escapeHtml(s.name)}">Remove</button></td>
+      <td><button class="text-button see-work" type="button" data-id="${escapeHtml(s.id)}">See work</button> <button class="text-button print-student" type="button" data-id="${escapeHtml(s.id)}">Print</button> <button class="text-button parent-link" type="button" data-id="${escapeHtml(s.id)}">Parent link</button> <button class="text-button student-remove" type="button" data-id="${escapeHtml(s.id)}" data-name="${escapeHtml(s.name)}">Remove</button></td>
     </tr>
   `).join("");
 }
@@ -211,6 +217,7 @@ function renderReport(report) {
 
 async function openClass(entry) {
   state.current = entry;
+  closeStudentWork();
   showError("");
   show("reportPanel");
   renderSwitcher();
@@ -883,6 +890,50 @@ $("deleteClassButton").addEventListener("click", async () => {
     showError(error.message);
   }
 });
+
+// ------------------------------------------------------------
+// See work: what one student wrote, and the line that went wrong
+// ------------------------------------------------------------
+
+function closeStudentWork() {
+  workRequest += 1;
+  studentWork = [];
+  $("studentWorkCard").classList.add("hidden");
+  $("studentWorkTitle").textContent = "";
+  $("studentWorkFilter").innerHTML = "";
+  $("studentWorkList").innerHTML = "";
+}
+
+function renderStudentWork() {
+  const filter = $("studentWorkFilter").value;
+  const shown = filter ? studentWork.filter((item) => item.mistake?.type === filter) : studentWork;
+  $("studentWorkList").innerHTML = shown.map((item) => mistakeItemHtml(item, { answerLabel: "Their answer:" })).join("") ||
+    `<li class="my-mistake muted">No wrong answers since they joined this class.</li>`;
+}
+
+$("studentsTable").addEventListener("click", async (event) => {
+  const button = event.target.closest(".see-work");
+  if (!button || !state.current) return;
+  closeStudentWork();
+  showError("");
+  const request = workRequest;
+  try {
+    const data = await api(`/api/classes/${encodeURIComponent(state.current.code)}/students/${encodeURIComponent(button.dataset.id)}/work`, { key: state.current.key });
+    if (request !== workRequest) return;
+    studentWork = data.mistakes;
+    $("studentWorkTitle").textContent = `${data.name}'s work`;
+    $("studentWorkFilter").innerHTML = mistakeFilterHtml(studentWork);
+    $("studentWorkFilter").classList.toggle("hidden", !studentWork.length);
+    renderStudentWork();
+    $("studentWorkCard").classList.remove("hidden");
+    $("studentWorkTitle").focus({ preventScroll: true });
+    $("studentWorkCard").scrollIntoView({ block: "start" });
+  } catch (error) {
+    if (request === workRequest) showError(error.message);
+  }
+});
+$("studentWorkFilter").addEventListener("change", renderStudentWork);
+$("studentWorkClose").addEventListener("click", closeStudentWork);
 
 // Joining: close the class once everyone is in, so a removed student or
 // someone who was passed the code can't (re)join.

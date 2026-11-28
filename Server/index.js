@@ -1735,21 +1735,58 @@ app.post("/api/parent", stepCheckRateLimiter, async (req, res) => {
 //
 // ============================================================
 
+// The one student in this class with this short id, or null: never a
+// guess between two, and never someone from another class.
+async function findClassMember(classRecord, id) {
+    const shortId = String(id || "");
+    if (shortId.length < 6) return null;
+    const matches = (await studentStore.listByClass(classRecord.code)).filter((s) => s.studentId.endsWith(shortId));
+    return matches.length === 1 ? matches[0] : null;
+}
+
 app.delete("/api/classes/:code/students/:id", stepCheckRateLimiter, async (req, res) => {
     try {
         const classRecord = await loadClassForTeacher(req, res);
         if (!classRecord) return;
-        const shortId = String(req.params.id || "");
-        const matches = shortId.length >= 6
-            ? (await studentStore.listByClass(classRecord.code)).filter((s) => s.studentId.endsWith(shortId))
-            : [];
-        if (matches.length !== 1) {
+        const member = await findClassMember(classRecord, req.params.id);
+        if (!member) {
             return res.status(404).json({ success: false, error: "That student isn't in this class." });
         }
-        await studentStore.leaveClass(matches[0].studentId);
+        await studentStore.leaveClass(member.studentId);
         res.json({ success: true });
     } catch (error) {
         sendServiceError(res, error, "Unable to remove the student.");
+    }
+});
+
+
+// ============================================================
+// SEE A STUDENT'S WORK
+// ============================================================
+//
+// GET /api/classes/:code/students/:id/work   teacher: id is the short id
+//
+// The student's wrong answers since they joined this class, with the line
+// that went wrong. Work from before they joined is never included.
+//
+// ============================================================
+
+app.get("/api/classes/:code/students/:id/work", stepCheckRateLimiter, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const classRecord = await loadClassForTeacher(req, res);
+        if (!classRecord) return;
+        const member = await findClassMember(classRecord, req.params.id);
+        if (!member) {
+            return res.status(404).json({ success: false, error: "That student isn't in this class." });
+        }
+        res.json({
+            success: true,
+            name: member.displayName || "Student",
+            mistakes: await mistakeReviewService.listMistakesSinceJoining(member)
+        });
+    } catch (error) {
+        sendServiceError(res, error, "Unable to load this student's work.");
     }
 });
 

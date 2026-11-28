@@ -13,6 +13,8 @@ const classStore = require("./classStore");
 const studentStore = require("./studentStore");
 const attemptLogStore = require("./attemptLogStore");
 const classCleanup = require("./classCleanup");
+const questionService = require("./questionService");
+const twinService = require("./twinService");
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -46,13 +48,19 @@ async function createDemoClass(now = Date.now()) {
             const at = isAfter
                 ? now - 7 * DAY + (i - s.before.length + 1) * 12 * 60 * 60 * 1000
                 : start + i * 14 * 60 * 60 * 1000;
+            const questionId = `${s.concept === "distributive_property" ? "dp" : s.concept === "inverse_operations" ? "io" : s.concept === "equation_balance" ? "eb" : "clt"}_00${(i % 5) + 1}`;
+            // Sample working for the mistakes (the twin's, so it is a real
+            // example of each), for the teacher's "See work".
+            const sample = mark === "x"
+                ? twinService.buildTwinSolution(questionService.findQuestionById(questionId), s.type)
+                : null;
             await attemptLogStore.logAttempt({
                 studentId,
-                questionId: `${s.concept === "distributive_property" ? "dp" : s.concept === "inverse_operations" ? "io" : s.concept === "equation_balance" ? "eb" : "clt"}_00${(i % 5) + 1}`,
+                questionId,
                 concept: s.concept,
                 difficulty: 1 + (i % 3),
-                studentAnswer: "",
-                work: "",
+                studentAnswer: sample?.twinAnswer || "",
+                work: sample?.lines.join("\n") || "",
                 answerCorrect: mark === ".",
                 demonstratedCorrect: mark === ".",
                 misconceptionDetected: mark === "x",

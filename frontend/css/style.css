@@ -434,6 +434,10 @@ label { display: block; font-size: 13px; font-weight: 500; color: var(--text-2);
 .my-mistake .live-steps { margin-top: 8px; }
 .my-mistake-answer { margin: 8px 0 0; font-size: 14px; color: var(--text-2); }
 .my-mistake-actions { margin-top: 10px; }
+.my-mistake-fixed { margin-left: 8px; font-size: 13px; color: var(--right, var(--text-2)); }
+.student-work-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+#studentWorkTitle { margin: 0; outline: none; }
+.class-work-note { display: block; margin-top: 4px; font-size: 13px; color: var(--muted); }
 
 /* ------------------------------------------------------------
    Feedback
@@ -911,7 +915,8 @@ label { display: block; font-size: 13px; font-weight: 500; color: var(--text-2);
 .teacher-row strong { display: block; font-size: 14px; font-weight: 500; }
 .teacher-row-detail { display: block; margin: 4px 0 0; font-size: 13px; color: var(--text-2); }
 .teacher-row-side { font-size: 12px; color: var(--muted); white-space: nowrap; }
-.table-scroll { overflow-x: auto; }
+/* relative: keeps hidden labels inside the scroll area, so they cannot widen the page on phones. */
+.table-scroll { position: relative; overflow-x: auto; }
 .teacher-table td, .teacher-table th { white-space: nowrap; }
 .evidence-row { padding: 16px 0; border-top: 1px solid var(--line); }
 .evidence-row:first-child { border-top: 0; }
