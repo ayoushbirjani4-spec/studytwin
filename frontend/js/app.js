@@ -482,11 +482,6 @@ async function startSession({ misconceptionType = null, warmup = false, question
   $("startError").classList.add("hidden");
 
   try {
-    localStorage.setItem(
-      "studytwin_student_id",
-      state.studentId
-    );
-
     const data = await api("/api/sessions", {
       method: "POST",
       body: JSON.stringify({
@@ -1926,7 +1921,6 @@ async function setClass(code, displayName) {
     method: "POST",
     body: JSON.stringify({ code, displayName })
   });
-  localStorage.setItem("studytwin_student_id", state.studentId);
   await renderClassMembership(data.classCode ? { code: data.classCode, displayName: data.displayName } : null);
 }
 
@@ -2022,15 +2016,124 @@ $("myMistakesList").addEventListener("click", (event) => {
 // A question link from a printed practice sheet: ?q=g_dp1_2_3_4 opens that
 // exact question, so the student can type or photograph their paper working.
 // The link is taken out of the address afterwards, so a reload doesn't repeat it.
-function startFromQuestionLink() {
+// On a device with no progress, the student chooses first: starting would save
+// the answer as a new student's, where their teacher wouldn't see it. The link
+// stays in the address until then, so it opens once their progress has moved.
+async function startFromQuestionLink() {
+  if (!new URLSearchParams(location.search).get("q")) return;
+  if (await hasSavedProgress() === false) {
+    $("linkChoice").classList.remove("hidden");
+    return;
+  }
+  openLinkedQuestion();
+}
+
+function openLinkedQuestion() {
   const params = new URLSearchParams(location.search);
   const questionId = params.get("q");
   if (!questionId) return;
+  $("linkChoice").classList.add("hidden");
   params.delete("q");
   const rest = params.toString();
   history.replaceState(null, "", location.pathname + (rest ? `?${rest}` : "") + location.hash);
   startSession({ questionId: questionId.slice(0, 60) });
 }
+
+// ------------------------------------------------------------
+// Use another device: a one-time code moves this student's progress
+// ------------------------------------------------------------
+
+// true or false, or null if we can't tell (for example, when offline).
+async function hasSavedProgress() {
+  try {
+    await api(`/api/students/${encodeURIComponent(state.studentId)}`);
+    return true;
+  } catch (error) {
+    if (error.status !== 404) return null;
+    return readOutbox().some((item) => item.studentId === state.studentId);
+  }
+}
+
+function showTransferError(message) {
+  $("transferError").textContent = message;
+  $("transferError").classList.toggle("hidden", !message);
+}
+
+async function makeTransferCode() {
+  showTransferError("");
+  $("transferCodeButton").disabled = true;
+  try {
+    const data = await api(`/api/students/${encodeURIComponent(state.studentId)}/transfer-code`, { method: "POST" });
+    $("transferCode").textContent = data.code;
+    $("transferExpiry").textContent = `Works once, until ${new Date(data.expiresAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.`;
+    $("transferCodeBox").classList.remove("hidden");
+  } catch (error) {
+    showTransferError(error instanceof TypeError ? "You need to be online to get a code." : error.message);
+  } finally {
+    $("transferCodeButton").disabled = false;
+  }
+}
+
+// Answers queued before tokens were kept with them belong to this student.
+function keepQueuedAnswersWithTheirStudent() {
+  writeOutbox(readOutbox().map((item) =>
+    item.studentToken || item.studentId !== state.studentId ? item : { ...item, studentToken: state.studentToken }));
+}
+
+// Both or neither: an id with someone else's token would open nothing. The
+// token is written last, because other open tabs reload when it changes.
+function switchStudent(studentId, studentToken) {
+  try {
+    localStorage.setItem("studytwin_student_id", studentId);
+    localStorage.setItem("studytwin_student_token", studentToken);
+  } catch (error) {
+    localStorage.setItem("studytwin_student_id", state.studentId);
+    localStorage.setItem("studytwin_student_token", state.studentToken);
+    throw error;
+  }
+}
+
+async function useTransferCode(event) {
+  event.preventDefault();
+  showTransferError("");
+  if (state.submitting || flushingOutbox) {
+    showTransferError("An answer is still being sent. Try again in a moment.");
+    return;
+  }
+  $("transferUseButton").disabled = true;
+  try {
+    // Ask before using the code, because it only works once.
+    if (await hasSavedProgress() !== false && !confirm(
+      "This device may already have progress. Switching replaces it here. The two won't be combined, and you can't get back to it without a code for it. Switch anyway?"
+    )) return;
+    const data = await api("/api/transfer", {
+      method: "POST",
+      body: JSON.stringify({ code: $("transferInput").value })
+    });
+    keepQueuedAnswersWithTheirStudent();
+    switchStudent(data.studentId, data.studentToken);
+    location.reload();
+  } catch (error) {
+    showTransferError(error instanceof TypeError ? "Couldn't connect. Check your connection; if the code no longer works, get a new one." : error.message);
+  } finally {
+    $("transferUseButton").disabled = false;
+  }
+}
+
+$("transferCodeButton").addEventListener("click", makeTransferCode);
+$("transferForm").addEventListener("submit", useTransferCode);
+$("linkMoveButton").addEventListener("click", () => {
+  $("transferBox").open = true;
+  $("transferInput").focus();
+});
+$("linkStartButton").addEventListener("click", openLinkedQuestion);
+
+// Another tab switched student: this one must not carry on as the old one.
+window.addEventListener("storage", (event) => {
+  if (event.key === "studytwin_student_token" && event.newValue && event.newValue !== state.studentToken) {
+    location.reload();
+  }
+});
 
 // Homework from the student's class: what is left, and what is done.
 function renderStudentHomework(homework) {
@@ -2269,7 +2372,9 @@ function writeOutbox(items) {
 }
 
 function saveToOutbox(payload) {
-  writeOutbox([...readOutbox(), { ...payload, savedAt: new Date().toISOString() }]);
+  // The token goes with the answer, so it still reaches this student if
+  // the device switches to another student's progress before it is sent.
+  writeOutbox([...readOutbox(), { ...payload, studentToken: state.studentToken, savedAt: new Date().toISOString() }]);
 }
 
 let flushingOutbox = false;
@@ -2281,10 +2386,14 @@ async function flushOutbox() {
   try {
     while (readOutbox().length) {
       const [item, ...rest] = readOutbox();
-      const { savedAt, ...payload } = item;
+      const { savedAt, studentToken, ...payload } = item;
       let data = null;
       try {
-        data = await api("/api/sessions/answer", { method: "POST", body: JSON.stringify(payload) });
+        data = await api("/api/sessions/answer", {
+          method: "POST",
+          body: JSON.stringify(payload),
+          headers: { "X-Student-Token": studentToken || state.studentToken }
+        });
       } catch (error) {
         if (error instanceof TypeError) break;   // still offline: try again later
         // The server refused it (for example the question had expired): drop it.
@@ -2293,7 +2402,7 @@ async function flushOutbox() {
       if (data) {
         sent += 1;
         // The answer still on screen: show its feedback now.
-        if (state.question?.id === payload.question.id) renderFeedback(data);
+        if (payload.studentId === state.studentId && state.question?.id === payload.question.id) renderFeedback(data);
       }
     }
   } finally {

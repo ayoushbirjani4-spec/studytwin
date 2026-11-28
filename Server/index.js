@@ -36,6 +36,7 @@ const classReportService = require("./Services/classReportService");
 const practiceSheetService = require("./Services/practiceSheetService");
 const mistakeReviewService = require("./Services/mistakeReviewService");
 const classCleanup = require("./Services/classCleanup");
+const transferCodeStore = require("./Services/transferCodeStore");
 const customQuestions = require("./Services/customQuestions");
 const demoClass = require("./Services/demoClass");
 const inequalities = require("./Services/inequalities");
@@ -73,6 +74,13 @@ const explainRateLimiter = createAnswerRateLimiter({
 const classroomRateLimiter = createAnswerRateLimiter({
     perMinute: 3000,
     perDay: 100000
+});
+
+// Moving progress between devices. A whole class may do this at once from
+// one school address; the codes themselves are far too long to guess.
+const transferRateLimiter = createAnswerRateLimiter({
+    perMinute: 60,
+    perDay: 1000
 });
 
 // Creating classes needs no account, so it is kept to a trickle.
@@ -1168,6 +1176,54 @@ app.get("/api/students/:studentId/mistakes", async (req, res) => {
         res.json({ success: true, mistakes: await mistakeReviewService.listMistakes(req.params.studentId) });
     } catch (error) {
         sendServiceError(res, error, "Unable to load your mistakes.");
+    }
+});
+
+
+// ============================================================
+// USE ANOTHER DEVICE
+// ============================================================
+//
+// POST /api/students/:studentId/transfer-code   X-Student-Token -> { code }
+// POST /api/transfer                            { code } -> that student's
+//                                               id and token
+//
+// See transferCodeStore. Codes travel in request bodies, never in URLs,
+// and neither answer may be cached.
+//
+// ============================================================
+
+app.post("/api/students/:studentId/transfer-code", transferRateLimiter, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        // Stricter than verifyStudentToken, which lets a request through
+        // when there's no record yet: here the record must exist and match.
+        const token = req.get("X-Student-Token");
+        const student = token ? await studentStore.get(req.params.studentId) : null;
+        if (token && !student) {
+            return res.status(404).json({ success: false, error: "There's no saved progress on this device yet. Start practising first." });
+        }
+        if (!student?.resetToken || student.resetToken !== token) {
+            return res.status(403).json({ success: false, error: "Access denied. This profile belongs to a different browser session." });
+        }
+        res.json({ success: true, ...(await transferCodeStore.create(student.studentId)) });
+    } catch (error) {
+        sendServiceError(res, error, "Unable to make a code.");
+    }
+});
+
+app.post("/api/transfer", transferRateLimiter, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    try {
+        const studentId = await transferCodeStore.consume(req.body?.code);
+        // The progress may have been reset since the code was made.
+        const student = studentId ? await studentStore.get(studentId) : null;
+        if (!student?.resetToken) {
+            return res.status(404).json({ success: false, error: "That code is wrong, used or out of date. Get a new one on your other device." });
+        }
+        res.json({ success: true, studentId: student.studentId, studentToken: student.resetToken });
+    } catch (error) {
+        sendServiceError(res, error, "Unable to use that code.");
     }
 });
 

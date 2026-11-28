@@ -865,6 +865,18 @@ label { display: block; font-size: 13px; font-weight: 500; color: var(--text-2);
 .class-join-form .ghost-button { height: 44px; }
 .class-join-note, .class-join-form .error-text { grid-column: 1 / -1; margin: 0; font-size: 13px; color: var(--muted); }
 .class-join-form .error-text { color: var(--wrong); }
+.transfer-box { margin-top: 12px; }
+.transfer-body { margin-top: 12px; }
+.transfer-body p { margin: 0 0 10px; color: var(--text-2); }
+.transfer-body .error-text { margin: 10px 0 0; color: var(--wrong); }
+.transfer-body > .ghost-button { margin-bottom: 16px; }
+.transfer-code-box code { display: block; font-size: 20px; color: var(--text); user-select: all; }
+.transfer-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.transfer-form label { display: flex; flex: 1 1 220px; flex-direction: column; gap: 8px; }
+.transfer-form .ghost-button { height: 44px; }
+.link-choice { margin-bottom: 16px; padding: 16px; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--card); }
+.link-choice p { margin: 6px 0 12px; font-size: 14px; }
+.link-choice-actions { display: flex; flex-wrap: wrap; gap: 12px; }
 @media (max-width: 640px) {
   .class-join-form { grid-template-columns: 1fr; }
 }
