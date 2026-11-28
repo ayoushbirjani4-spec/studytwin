@@ -1408,7 +1408,8 @@ app.get(
 // GET  /api/classes/:code               -> { code, name }  (to confirm before joining)
 // POST /api/students/:studentId/class   { code, displayName } or { code: null } to leave
 // GET  /api/classes/:code/report        X-Teacher-Key
-// GET  /api/classes/:code/export.csv    X-Teacher-Key, ?blind=1 for labelling
+// GET  /api/classes/:code/export.csv    X-Teacher-Key, ?blind=1 for labelling;
+//                                       only answers since each student joined
 //
 // The teacher key is shown once when the class is created; only its hash
 // is stored. Students appear to the teacher by the name they type.

@@ -12,9 +12,9 @@ That is worth more than any new feature. This guide covers how to get it without
 
 A short note you can adapt:
 
-> Our class is trying StudyTwin, a free maths practice tool that checks each line of working and points out the first mistake. For two weeks students will use it for about 15 minutes, three times a week. StudyTwin stores the answers and working they type, the mistakes it finds, and the first name or nickname they choose. It does not store photos, email addresses or surnames. The results will be shared only as class totals, with no names. Your child can stop using it at any time. Questions: [contact].
+> Our class is trying StudyTwin, a free maths practice tool that checks each line of working and points out the first mistake. For two weeks students will use it for about 15 minutes, three times a week. StudyTwin stores the answers and working they type, the mistakes it finds, and the first name or nickname they choose. It does not store photos, email addresses or surnames. Your child's teacher can see the name they choose, their answers and the mistakes found, and can open and download working saved after your child joins the class. The results will be shared only as class totals, with no names. Your child can stop using it at any time. Questions: [contact].
 
-**Data.** StudyTwin stores only what the note says. Photos of working are read and immediately discarded. A student can delete everything with *Reset my progress*. The teacher's CSV export numbers students S01, S02… instead of naming them.
+**Data.** StudyTwin stores only what the note says. Photos of working are read and immediately discarded. A student can delete everything with *Reset my progress*. The teacher's CSV export numbers students S01, S02… instead of naming them, and only includes answers saved since each student joined the class. Teachers can also open a named student's working from that time with **See work**.
 
 **Size.** Aim for 10–20 students. With fewer than about 8 who taught their twin the same mistake, report each student's result rather than a percentage.
 
@@ -22,7 +22,7 @@ A short note you can adapt:
 
 1. Open `/teacher.html` on the live site and create the class. **Save the teacher link straight away.** It's the only way back in.
 2. Put the class code on the board, or share the join link (`/?class=CODE`).
-3. Each student opens StudyTwin, joins with the code and their first name or a nickname, and practises.
+3. Each student opens StudyTwin, joins with the code and their first name or a nickname, and practises. **They must join before the first session, and stay in the class until you've downloaded the CSVs:** answers saved before a student joins, or before they leave and rejoin, aren't included.
 
 ## 3. The two weeks
 
@@ -43,6 +43,8 @@ On the teacher page, **Is it working?** pools the Twin Effect across the class. 
 - trap-round cures, and whether each cured mistake came back in later answers
 
 Write down the counts, not just the percentages.
+
+**These counts may not match the CSVs.** This section can also use answers from before a student joined, but the CSVs can't. If anyone used StudyTwin before joining, work out your study figures from the CSVs.
 
 ## 5. Checking the checker
 

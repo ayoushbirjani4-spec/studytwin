@@ -242,13 +242,18 @@ async function buildClassReport(classRecord, { now = Date.now() } = {}) {
 }
 
 // Attempts for the whole class, oldest first, with students numbered
-// S01, S02… instead of named, for a study export or labelling.
+// S01, S02… instead of named, for a study export or labelling. Only answers
+// since each student joined: this includes their working, and students are
+// told their teacher gets it from then on. No usable join date, no answers.
 async function exportClassAttempts(classRecord, { blind = false } = {}) {
     const members = (await studentStore.listByClass(classRecord.code))
         .sort((a, b) => String(a.joinedClassAt).localeCompare(String(b.joinedClassAt)));
     const rows = [];
     for (const [index, member] of members.entries()) {
-        const attempts = chronological(await attemptLogStore.listAttempts({ studentId: member.studentId, limit: 5000 }));
+        const since = studentStore.joinedClassTime(member);
+        if (since === null) continue;
+        const attempts = chronological(await attemptLogStore.listAttempts({ studentId: member.studentId, limit: 5000 }))
+            .filter((row) => new Date(row.createdAt).getTime() >= since);
         for (const row of attempts) {
             rows.push({
                 student: `S${String(index + 1).padStart(2, "0")}`,

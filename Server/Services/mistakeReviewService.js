@@ -16,6 +16,7 @@
 // ============================================================
 
 const attemptLogStore = require("./attemptLogStore");
+const studentStore = require("./studentStore");
 const questionService = require("./questionService");
 const misconceptionService = require("./misconceptionService");
 const studySessionService = require("./studySessionService");
@@ -27,8 +28,8 @@ const MAX_LINES = 30;      // as many as the step checker reads, so the wrong li
 // The teacher's view: only work from when the student joined this class.
 // Without a usable join date nothing is shown, rather than everything.
 async function listMistakesSinceJoining(student) {
-    const since = Date.parse(student?.joinedClassAt || "");
-    return Number.isNaN(since) ? [] : listMistakes(student.studentId, { since });
+    const since = studentStore.joinedClassTime(student);
+    return since === null ? [] : listMistakes(student.studentId, { since });
 }
 
 async function listMistakes(studentId, { since = null } = {}) {

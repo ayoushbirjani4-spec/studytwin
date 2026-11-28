@@ -180,6 +180,14 @@ async function leaveClass(studentId) {
   return true;
 }
 
+// When the student joined their class, in milliseconds, or null if there's
+// no usable date. Teachers only get working from this time on ("See work"
+// and the CSV downloads), so null must mean none of it, never all of it.
+function joinedClassTime(student) {
+  const time = Date.parse(student?.joinedClassAt || "");
+  return Number.isNaN(time) ? null : time;
+}
+
 function clearMemoryRecords() {
   memoryRecords.clear();
 }
@@ -191,6 +199,7 @@ module.exports = {
   remove,
   listByClass,
   leaveClass,
+  joinedClassTime,
   clearMemoryRecords,
   useMemoryStore
 };

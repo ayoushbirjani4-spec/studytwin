@@ -99,6 +99,37 @@ test("only that class's teacher can open it, and only for its own students", asy
   assert.equal((await call(work("111111"), key)).status, 404, "they left the class");
 });
 
+test("both CSV downloads only include answers since each student joined", async (t) => {
+  memory(t);
+  const s = app.listen(0);
+  await new Promise((resolve) => s.once("listening", resolve));
+  t.after(() => s.close());
+  const { code, teacherKey } = await classStore.create({ name: "CSV class" });
+  const save = (studentId, displayName, joinedClassAt) =>
+    studentStore.save({ studentId, resetToken: "x", classCode: code, displayName, joinedClassAt, concepts: {} });
+  await save(ID, "Ria", JOINED);
+  await save("st_work_bbbbbb222222", "Ben", at(22, 9).toISOString());
+  await save("st_work_cccccc333333", "Cal", null);
+
+  await log({ questionId: "dp_001", work: "RIA BEFORE", createdAt: new Date(Date.parse(JOINED) - 1) });
+  await log({ questionId: "dp_001", work: "RIA ON JOINING", createdAt: new Date(JOINED) });
+  await log({ questionId: "dp_001", work: "RIA AFTER", createdAt: at(21) });
+  // After Ria joined but before Ben did: each student has their own date.
+  await log({ studentId: "st_work_bbbbbb222222", questionId: "dp_002", work: "BEN BEFORE", createdAt: at(21) });
+  await log({ studentId: "st_work_bbbbbb222222", questionId: "dp_002", work: "BEN AFTER", createdAt: at(23) });
+  await log({ studentId: "st_work_cccccc333333", questionId: "dp_003", work: "CAL NO DATE", createdAt: at(23) });
+
+  for (const query of ["", "?blind=1"]) {
+    const res = await fetch(`http://127.0.0.1:${s.address().port}/api/classes/${code}/export.csv${query}`, { headers: { "X-Teacher-Key": teacherKey } });
+    assert.equal(res.status, 200);
+    const csv = await res.text();
+    for (const shown of ["RIA ON JOINING", "RIA AFTER", "BEN AFTER"]) assert.ok(csv.includes(shown), `${query} ${shown}`);
+    for (const hidden of ["RIA BEFORE", "BEN BEFORE", "CAL NO DATE"]) assert.ok(!csv.includes(hidden), `${query} ${hidden}`);
+    assert.equal(csv.split("\r\n").length, 4, "a heading and three answers");
+    assert.equal(csv.includes("misconceptionType"), query === "", "the labelling version still hides StudyTwin's labels");
+  }
+});
+
 test("a question got right later is labelled; a newer mistake on it is not", async (t) => {
   memory(t);
   await log({ questionId: "dp_001", createdAt: at(21) });
